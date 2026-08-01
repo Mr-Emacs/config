@@ -80,12 +80,10 @@ Never aborts startup: install failures are reported, not raised."
 (setq auto-save-file-name-transforms `((".*" "~/.emacs.d/tmp-files/" t)))
 
 (when-let* ((font (seq-find (lambda (f) (member f (font-family-list)))
-                            '("Iosevka" "Consolas" "Liberation Mono"))))
+                            '("Consolas" "Iosevka" "Liberation Mono"))))
   (set-face-attribute 'default nil :font (concat font "-14")))
 
-(rc/require 'magit)
-(rc/require 'gruber-darker-theme)
-(load-theme 'gruber-darker t)
+(rc/require 'magit 'sml-mode)
 
 (setq-default indent-tabs-mode nil)
 (setq c-default-style '((c-mode . "k&r") (c++-mode . "k&r"))
@@ -144,7 +142,6 @@ then restore their modified state so the indicator is not lost."
 (setq make-backup-files nil)
 (setq auto-save-default nil)
 (setq create-lockfiles nil)
-(rc/require 'sml-mode)
 
 (require 'dired-x)
 (setq dired-omit-files
@@ -153,17 +150,84 @@ then restore their modified state so the indicator is not lost."
 (setq dired-listing-switches "-alh")
 (setq dired-mouse-drag-files t)
 
+(global-hl-line-mode 1)
+(set-face-background 'hl-line "midnight blue")
+(add-hook 'dired-mode-hook (lambda () (setq-local global-hl-line-mode nil) (hl-line-mode -1)))
+(set-face-attribute 'font-lock-builtin-face nil :foreground "#DAB98F")
+(set-face-attribute 'font-lock-comment-face nil :foreground "gray50")
+(set-face-attribute 'font-lock-constant-face nil :foreground "olive drab")
+(set-face-attribute 'font-lock-doc-face nil :foreground "gray50")
+(set-face-attribute 'font-lock-function-name-face nil :foreground "burlywood3")
+(set-face-attribute 'font-lock-keyword-face nil :foreground "DarkGoldenrod3")
+(set-face-attribute 'font-lock-string-face nil :foreground "olive drab")
+(set-face-attribute 'font-lock-type-face nil :foreground "burlywood3")
+(set-face-attribute 'font-lock-variable-name-face nil :foreground "burlywood3")
+
+(defun post-load-stuff ()
+  (set-foreground-color "burlywood3")
+  (set-background-color "#161616"))
+
+(add-hook 'window-setup-hook #'post-load-stuff)
+(global-set-key (kbd "C-,") 'duplicate-line)
+
+(add-hook 'c-mode-hook
+          (lambda ()
+            (setq fill-column 80)
+            (setq c-ignore-auto-fill nil)
+            (setq comment-start "// ")
+            (setq comment-end "")
+            (auto-fill-mode 1)))
+
+
+(require 'clang-format)
+
+(defconst my-clang-format-style
+  "{
+    BasedOnStyle: LLVM,
+    IndentWidth: 4,
+    TabWidth: 4,
+    UseTab: Never,
+    ColumnLimit: 100,
+    BreakBeforeBraces: Attach,
+    SortIncludes: Never,
+    IncludeBlocks: Preserve,
+    PointerAlignment: Right,
+    SpaceBeforeParens: ControlStatements,
+    AlignConsecutiveAssignments: false,
+    AlignConsecutiveDeclarations: false,
+    AlignTrailingComments: true,
+    IndentCaseLabels: true,
+    EmptyLineBeforeAccessModifier: LogicalBlock,
+    AllowShortFunctionsOnASingleLine: None,
+    AllowShortBlocksOnASingleLine: Never,
+    AllowShortIfStatementsOnASingleLine: Never,
+    AllowShortLoopsOnASingleLine: false,
+    AllowShortCaseLabelsOnASingleLine: false,
+    AllowShortEnumsOnASingleLine: false
+}")
+
+(defun my-clang-format-before-save ()
+  (when (derived-mode-p 'c-mode 'c++-mode)
+    (let ((clang-format-style my-clang-format-style))
+      (clang-format-buffer))))
+
+(add-hook 'c-mode-common-hook
+          (lambda ()
+            (add-hook 'before-save-hook
+                      #'my-clang-format-before-save
+                      nil t)))
+
 (custom-set-variables
  ;; custom-set-variables was added by Custom.
  ;; If you edit it by hand, you could mess it up, so be careful.
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
- '(package-selected-packages
-   '(gruber-darker-theme ido-completing-read+ jai-mode magit nasm-mode pdf-tools
-                         smex sml-mode storth-mode))
+ '(duplicate-line-final-position -1)
+ '(package-selected-packages nil)
  '(package-vc-selected-packages
    '((storth-mode :vc-backend Git :url "https://github.com/storth-lang/storth-mode")
-     (jai-mode :vc-backend Git :url "https://github.com/valignatev/jai-mode"))))
+     (jai-mode :vc-backend Git :url "https://github.com/valignatev/jai-mode")))
+ '(warning-minimum-log-level :error))
 (custom-set-faces
  ;; custom-set-faces was added by Custom.
  ;; If you edit it by hand, you could mess it up, so be careful.
