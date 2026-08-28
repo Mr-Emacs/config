@@ -60,7 +60,6 @@ Never aborts startup: install failures are reported, not raised."
 (setq inhibit-startup-screen t)
 (tool-bar-mode 0)
 (menu-bar-mode 0)
-(scroll-bar-mode 0)
 (setq ring-bell-function 'ignore)
 (column-number-mode)
 (electric-pair-mode 1)
@@ -69,6 +68,8 @@ Never aborts startup: install failures are reported, not raised."
 (add-hook 'c-mode-common-hook #'auto-fill-mode)
 (setq split-height-threshold 0)
 (setq split-width-threshold nil)
+(setq require-final-newline nil)
+(setq mode-require-final-newline nil)
 
 (require 'ansi-color)
 (add-hook 'compilation-filter-hook #'ansi-color-compilation-filter)
@@ -80,15 +81,15 @@ Never aborts startup: install failures are reported, not raised."
 (setq auto-save-file-name-transforms `((".*" "~/.emacs.d/tmp-files/" t)))
 
 (when-let* ((font (seq-find (lambda (f) (member f (font-family-list)))
-                            '("Consolas" "Iosevka" "Liberation Mono"))))
-  (set-face-attribute 'default nil :font (concat font "-14")))
+                            '("Hack" "Iosevka" "Consolas" "Liberation Mono"))))
+
+  (set-face-attribute 'default nil :font (concat font "-13")))
 
 (rc/require 'magit 'sml-mode)
 
-(setq-default indent-tabs-mode nil)
-(setq c-default-style '((c-mode . "k&r") (c++-mode . "k&r"))
-      c-basic-offset 4)
-
+(rc/require-url "https://github.com/rexim/simpc-mode")
+(require 'simpc-mode)
+(add-to-list 'auto-mode-alist '("\\.[hc]\\(pp\\)?\\'" . simpc-mode))
 (rc/require-url "https://github.com/valignatev/jai-mode")
 (when (require 'jai-mode nil t)
   (add-to-list 'auto-mode-alist '("\\.jai\\'" . jai-mode)))
@@ -150,25 +151,11 @@ then restore their modified state so the indicator is not lost."
 (setq dired-listing-switches "-alh")
 (setq dired-mouse-drag-files t)
 
-(global-hl-line-mode 1)
-(set-face-background 'hl-line "midnight blue")
-(add-hook 'dired-mode-hook (lambda () (setq-local global-hl-line-mode nil) (hl-line-mode -1)))
-(set-face-attribute 'font-lock-builtin-face nil :foreground "#DAB98F")
-(set-face-attribute 'font-lock-comment-face nil :foreground "gray50")
-(set-face-attribute 'font-lock-constant-face nil :foreground "olive drab")
-(set-face-attribute 'font-lock-doc-face nil :foreground "gray50")
-(set-face-attribute 'font-lock-function-name-face nil :foreground "burlywood3")
-(set-face-attribute 'font-lock-keyword-face nil :foreground "DarkGoldenrod3")
-(set-face-attribute 'font-lock-string-face nil :foreground "olive drab")
-(set-face-attribute 'font-lock-type-face nil :foreground "burlywood3")
-(set-face-attribute 'font-lock-variable-name-face nil :foreground "burlywood3")
-
-(defun post-load-stuff ()
-  (set-foreground-color "burlywood3")
-  (set-background-color "#161616"))
-
-(add-hook 'window-setup-hook #'post-load-stuff)
+(rc/require 'naysayer-theme 'rust-mode 'sml-mode 'zig-mode 'naga-theme)
 (global-set-key (kbd "C-,") 'duplicate-line)
+(global-hl-line-mode)
+(scroll-bar-mode 0)
+(global-display-line-numbers-mode 0)
 
 (add-hook 'c-mode-hook
           (lambda ()
@@ -178,56 +165,158 @@ then restore their modified state so the indicator is not lost."
             (setq comment-end "")
             (auto-fill-mode 1)))
 
+(rc/require 'multiple-cursors)
+(global-set-key (kbd "C-S-c C-S-c") 'mc/edit-lines)
+(global-set-key (kbd "C->")         'mc/mark-next-like-this)
+(global-set-key (kbd "C-<")         'mc/mark-previous-like-this)
+(global-set-key (kbd "C-c C-<")     'mc/mark-all-like-this)
+(global-set-key (kbd "C-\"")        'mc/skip-to-next-like-this)
+(global-set-key (kbd "C-:")         'mc/skip-to-previous-like-this)
 
-(require 'clang-format)
+(rc/require 'ef-themes 'gruber-darker-theme)
+(rc/require 'smex 'ido-completing-read+ 'nasm-mode)
+(require 'ido-completing-read+)
+(ido-mode 1)
+(ido-everywhere 1)
+(ido-ubiquitous-mode 1)
+(global-set-key (kbd "M-x") 'smex)
+(global-set-key (kbd "C-x M-x") 'execute-extended-command)
 
-(defconst my-clang-format-style
-  "{
-    BasedOnStyle: LLVM,
-    IndentWidth: 4,
-    TabWidth: 4,
-    UseTab: Never,
-    ColumnLimit: 100,
-    BreakBeforeBraces: Attach,
-    SortIncludes: Never,
-    IncludeBlocks: Preserve,
-    PointerAlignment: Right,
-    SpaceBeforeParens: ControlStatements,
-    AlignConsecutiveAssignments: false,
-    AlignConsecutiveDeclarations: false,
-    AlignTrailingComments: true,
-    IndentCaseLabels: true,
-    EmptyLineBeforeAccessModifier: LogicalBlock,
-    AllowShortFunctionsOnASingleLine: None,
-    AllowShortBlocksOnASingleLine: Never,
-    AllowShortIfStatementsOnASingleLine: Never,
-    AllowShortLoopsOnASingleLine: false,
-    AllowShortCaseLabelsOnASingleLine: false,
-    AllowShortEnumsOnASingleLine: false
-}")
+(defun my/disable-bold-and-italic (theme &optional no-confirm no-enable)
+  (mapc #'disable-theme
+        (remq theme custom-enabled-themes))
+  (set-face-italic 'italic nil)
+  (set-face-bold 'bold nil))
 
-(defun my-clang-format-before-save ()
-  (when (derived-mode-p 'c-mode 'c++-mode)
-    (let ((clang-format-style my-clang-format-style))
-      (clang-format-buffer))))
+(advice-add 'load-theme :after #'my/disable-bold-and-italic)
 
-(add-hook 'c-mode-common-hook
-          (lambda ()
-            (add-hook 'before-save-hook
-                      #'my-clang-format-before-save
-                      nil t)))
+(rc/require 'exwm)
+
+(require 'exwm)
+
+(setq exwm-workspace-number 5)
+
+(setq exwm-input-global-keys
+      `(([?\s-r] . exwm-reset)
+        ([?\s-f] . exwm-layout-toggle-fullscreen)))
+
+(setq exwm-input-prefix-keys
+      '(?\C-x
+        ?\C-u
+        ?\C-h
+        ?\M-x
+        ?\M-:
+        ?\C-g))
+
+(setq exwm-workspace-show-all-buffers t)
+(setq exwm-layout-show-all-buffers t)
+
+(setq exwm-workspace-index-map (lambda (index) (number-to-string (1+ index))))
+(dotimes (i 10)
+  (exwm-input-set-key (kbd (format "s-%d" i))
+                      `(lambda () (interactive) (exwm-workspace-switch-create (1- ,i)))))
+
+(add-hook 'exwm-init-hook (lambda () (exwm-workspace-switch-create 0)))
+(rc/require 'exwm-modeline)
+(exwm-modeline-mode)
+
+(require 'subr-x)
+
+(defun my/installed-applications ()
+  "Return names of applications available through desktop files."
+  (let ((dirs '("/usr/share/applications/"
+                "/usr/local/share/applications/"
+                "~/.local/share/applications/"))
+        apps)
+    (dolist (dir dirs)
+      (setq dir (expand-file-name dir))
+      (when (file-directory-p dir)
+        (dolist (file (directory-files dir t "\\.desktop\\'"))
+          (with-temp-buffer
+            (insert-file-contents file)
+            (when (re-search-forward
+                   "^Name=\\(.+\\)$" nil t)
+              (let ((name (string-trim (match-string 1))))
+                (unless (member name apps)
+                 (push name apps))))))))
+    (sort apps #'string-lessp)))
+
+
+(defun my/application-command (name)
+  "Return the Exec command for desktop application NAME."
+  (catch 'command
+    (dolist (dir '("/usr/share/applications/"
+                   "/usr/local/share/applications/"
+                   "~/.local/share/applications/"))
+      (setq dir (expand-file-name dir))
+      (when (file-directory-p dir)
+        (dolist (file (directory-files dir t "\\.desktop\\'"))
+          (with-temp-buffer
+            (insert-file-contents file)
+            (when (and (re-search-forward
+                        "^Name=\\(.+\\)$" nil t)
+                       (string= (string-trim (match-string 1)) name)
+                       (re-search-forward
+                        "^Exec=\\(.+\\)$" nil t))
+              (throw 'command (string-trim (match-string 1))))))))))
+
+
+(defun my/launch-application ()
+  "Launch an installed desktop application using IDO."
+  (interactive)
+  (let* ((apps (my/installed-applications))
+         (name (ido-completing-read "Launch application: " apps)))
+    (when (and name (not (string-empty-p name)))
+      (let ((command (my/application-command name)))
+        (when command
+          ;; Desktop files can contain field codes such as %U and %f.
+          ;; Remove them before passing the command to the shell.
+          (setq command
+                (replace-regexp-in-string
+                 "[ \t]+%[fFuUdDnNickvm]" ""
+                 command))
+          (start-process-shell-command
+           name nil command))))))
+
+(setq exwm-workspace-minibuffer-position 'bottom)
+(exwm-wm-mode)
+(rc/require 'vterm)
+(exwm-input-set-key (kbd "s-<return>") #'vterm)
+(exwm-input-set-key (kbd "s-d") #'my/launch-application)
+
+(defun ivy/exwm-rename ()
+  (exwm-workspace-rename-buffer exwm-title))
+(add-hook 'exwm-update-title-hook #'ivy/exwm-rename)
 
 (custom-set-variables
  ;; custom-set-variables was added by Custom.
  ;; If you edit it by hand, you could mess it up, so be careful.
  ;; Your init file should contain only one such instance.
  ;; If there is more than one, they won't work right.
- '(duplicate-line-final-position -1)
- '(package-selected-packages nil)
+ '(custom-enabled-themes '(naga))
+ '(custom-safe-themes
+   '("e363798cd73212f929b3c184410a60c78961c789c38f363280937ce811704c44"
+     "b89b6d95670712b8742f4391416483a29d4315323a218600590160e132c70ec8"
+     "2dd2fe7575d76094652d9e04de604db1cd1cdf1582e1494bc646b2a6e402afb0"
+     "5cb84685a211fb46e47ca355dc91e52adf0c185dc0603cfe27c63855f200dd1f"
+     "cc8e6619a14298073d987046081c541b8b3854a6446497bdc254c3fad065cc30"
+     "f76e34f676ac1fbce608c5f38033c35e370509619b9a3acd02a518ef58b01107"
+     "2b0531a540f4b51e524f551ed7374099f9d743b4de458ade0c52ba18ee6bfe46"
+     "854b81231db83bc217b0c8671f23ec92163a96b28f045ff879bba738a9ed88bb"
+     "f2f42f0b7c53736840fc3ff5751235e3b87cc535b04ddaf3423e2926548bfbb4"
+     "5e2b82d4d3c794cdc1d46fe2a6ca54efed4df7caaefa3e80d6f566a9a24bc881"
+     "374ba7157893123caaf89df302153ce57c16e4ad4b51f127b9306b80560a6a2d"
+     "998bc02f2e52205ad06df88a14d53168aef1ec1bbcc6fe2b0cd15fed8e5c8dae"
+     "09276f492e8e604d9a0821ef82f27ce58b831f90f49f986b4d93a006c12dbcdb"
+     "01a9797244146bbae39b18ef37e6f2ca5bebded90d9fe3a2f342a9e863aaa4fd" default))
+ '(duplicate-line-final-position 1)
+ '(package-selected-packages
+   '(ef-themes exwm exwm-modeline gruber-darker-theme jai-mode multiple-cursors
+	       naga-theme naysayer-theme rust-mode storth-mode vertico vterm
+	       zig-mode))
  '(package-vc-selected-packages
    '((storth-mode :vc-backend Git :url "https://github.com/storth-lang/storth-mode")
-     (jai-mode :vc-backend Git :url "https://github.com/valignatev/jai-mode")))
- '(warning-minimum-log-level :error))
+     (jai-mode :vc-backend Git :url "https://github.com/valignatev/jai-mode"))))
 (custom-set-faces
  ;; custom-set-faces was added by Custom.
  ;; If you edit it by hand, you could mess it up, so be careful.
